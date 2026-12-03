@@ -119,7 +119,28 @@ async def run_climate_scraper():
         "https://www.climate-kic.org/",
         "https://www.ecologic.eu/20347",
         "https://www.greenclimate.fund/node/73640",
-        "https://www.nature.com/articles/s41597-025-05308-x"
+        "https://www.nature.com/articles/s41597-025-05308-x",
+        # Green Finance additions
+        "https://www.icmagroup.org/sustainable-finance/the-principles-guidelines-and-handbooks/green-bond-principles-gbp/",
+        "https://www.climatebonds.net/market/data/",
+        "https://www.climatebonds.net/standards/about-green-bonds",
+        "https://www.ifc.org/en/what-we-do/sector-expertise/sustainable-finance/green-finance",
+        "https://www.worldbank.org/en/topic/climatechange/brief/green-bonds",
+        "https://finance.ec.europa.eu/sustainable-finance/overview-sustainable-finance_en",
+        "https://finance.ec.europa.eu/sustainable-finance/tools-and-standards/eu-taxonomy-sustainable-activities_en",
+        "https://finance.ec.europa.eu/sustainable-finance/tools-and-standards/european-green-bond-standard-supporting-transition_en",
+        "https://www.oecd.org/en/topics/green-finance-and-investment.html",
+        "https://www.unepfi.org/themes/climate-change/",
+        "https://www.greenclimate.fund/about",
+        "https://www.greenclimate.fund/projects",
+        "https://www.adb.org/what-we-do/topics/climate-change/green-finance",
+        "https://www.ebrd.com/what-we-do/get.html",
+        "https://www.bis.org/publ/qtrpdf/r_qt2009c.htm",
+        "https://www.imf.org/en/Topics/climate-change/climate-finance",
+        "https://www.ngfs.net/en/about-us/governance/origin-and-purpose",
+        "https://www.fsb-tcfd.org/",
+        "https://www.ifrs.org/issued-standards/ifrs-sustainability-standards-navigator/ifrs-s2-climate-related-disclosures/",
+        "https://www.wri.org/finance"
     ]
     
     print("Starting the AI Crawler...")
