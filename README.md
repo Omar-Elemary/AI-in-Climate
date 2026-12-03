@@ -1,37 +1,64 @@
 # Climate Finance AI Agent
 
-A grounded, multi-persona AI system for climate-finance analysis—built incrementally from RAG retrieval to configurable agents, multi-agent discussions, and discussion analytics.
+A grounded, multi-persona AI system for climate-finance research, structured opinion generation, and multi-agent policy debate.
+
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
+[![Tests](https://img.shields.io/badge/tests-103%20passing-brightgreen.svg)](#testing)
+[![LLM Providers](https://img.shields.io/badge/LLM-OpenRouter%20%7C%20OpenAI%20%7C%20Gemini%20%7C%20Ollama%20%7C%20Anthropic-orange.svg)](#configuration)
 
 ---
 
-## Overview
+## Features
 
-| Phase | Focus | Entry Point |
-|-------|-------|-------------|
-| **Week 1** | Scrape → Chunk → Embed → Hybrid Retrieval → Grounded Q&A | `rag_agent.py` |
-| **Week 2** | Persona-agnostic `Agent` (persona + memory + tools + multi-provider LLM) | `week2_demo.py` |
-| **Week 3** | Multi-agent discussion engine (graph + router + orchestrator + persistence) | `week3_demo.py` |
-| **Week 4** | Opinion, agreement, and influence analytics + retrieval hardening | `tests/test_opinion.py`, `tests/test_agreement.py` |
+- **Hybrid RAG Pipeline**: Scrapes and chunks climate-finance sources (IPCC, UNFCCC, IEA, IRENA, World Bank, ICMA, Climate Bonds Initiative, EU Taxonomy) and retrieves evidence using BM25 + `pgvector` with Reciprocal Rank Fusion (RRF) and cross-encoder re-ranking. Automatically falls back to BM25 when `torch` or Postgres is unavailable.
+- **Persona-Agnostic Agent**: Configurable `Agent` class combining JSON-defined personas, conversation/hybrid memory, and tool routing (`climate_knowledge_search`, `financial_calculator`, `web_search`).
+- **Multi-Agent Discussion Engine**: Deterministic directed-graph orchestration (`ring`, `fully_connected`, `persona_based_topology`) with neighbor-only routing, bounded context, and JSON state persistence.
+- **Discussion Analytics**: Quantitative metrics for opinion trajectory (`[-1, +1]`), round-by-round agreement (`[0, 1]`), and normalized directional agent influence.
+- **Multi-Provider LLM Support**: Auto-discovers providers from `src/llm/*.py` (OpenRouter, OpenAI, Gemini, Ollama, Anthropic, or any OpenAI-compatible endpoint).
+
+---
+
+## Architecture
+
+```text
+┌─────────────────────────────────────────────────────────────────┐
+│                    Climate Finance AI Agent                     │
+├─────────────────┬───────────────────────┬───────────────────────┤
+│   RAG Pipeline  │      Core Agent       │  Multi-Agent Engine   │
+│                 │                       │                       │
+│ scraper.py      │ src/agent.py          │ src/graph/            │
+│ chunker.py      │ src/personas/ (12)    │ src/routing/          │
+│ embedder.py     │ src/memory/           │ src/orchestration/    │
+│ retriever.py    │ src/tools/            │ src/persistence/      │
+└────────┬────────┴───────────┬───────────┴───────────┬───────────┘
+         │                    │                       │
+         └────────────────────▼───────────────────────┘
+                     Discussion Analytics
+              src/metrics/ (opinion, agreement, influence)
+```
 
 ---
 
 ## Quick Start
 
-### 1. Environment Setup
+### 1. Installation
 
 ```bash
 git clone https://github.com/Omar-Elemary/climate-finance-ai-agent.git
 cd climate-finance-ai-agent
+
 python -m venv .venv
 source .venv/bin/activate  # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-Configure your LLM provider by copying `.env.example` to `.env`:
+### 2. Configuration
+
+Copy `.env.example` to `.env` and configure your LLM provider:
 
 ```env
 LLM_PROVIDER=openrouter   # openrouter | openai | gemini | ollama | anthropic | openai_compat
-LLM_API_KEY=...           # or <PROVIDER>_API_KEY, e.g. GEMINI_API_KEY
+LLM_API_KEY=your_key_here # or <PROVIDER>_API_KEY, e.g. GEMINI_API_KEY
 LLM_MODEL=...
 LLM_TEMPERATURE=0.2
 LLM_MAX_TOKENS=2048
@@ -39,59 +66,47 @@ LLM_MAX_TOKENS=2048
 
 > **Note:** Google AI Studio keys starting with `AQ.` should use `LLM_PROVIDER=gemini` (native `google-genai` route) rather than an OpenAI-compatible endpoint.
 
-### 2. Knowledge Base Setup (Optional for BM25 Fallback)
+### 3. Knowledge Base Setup (Optional)
 
-Postgres + `pgvector` is only required for vector search. Without it, retrieval automatically falls back to BM25 built from `data/chunks/master_chunks.json`.
+Pre-scraped and chunked data is already included in `data/`. Postgres + `pgvector` is only needed if you want dense vector search; otherwise, retrieval automatically uses the BM25 fallback from `data/chunks/master_chunks.json`.
 
 ```bash
 python setup_postgres.py   # Creates DB `climate_rag` (user: postgres)
-python scraper.py          # Scrapes sources -> data/raw/
-python chunker.py          # Splits into chunks -> data/chunks/master_chunks.json
+python scraper.py          # Scrapes URLs -> data/raw/
+python chunker.py          # Chunks docs -> data/chunks/master_chunks.json
 python embedder.py         # Builds pgvector embeddings + bm25_index.pkl
 ```
 
-### 3. Running Demos & Tests
+---
+
+## Product & Usage
+
+Climate Finance AI Agent is designed for analysts, researchers, and policy teams who need evidence-backed answers and multi-stakeholder perspectives on climate finance, green bonds, carbon markets, and energy transition policy.
+
+### 1. Evidence-Backed Q&A
+Ask questions about climate finance frameworks, green bond standards, or transition policies and receive answers grounded in retrieved source documents with citations:
 
 ```bash
-python rag_agent.py                                   # Week 1: Interactive RAG Q&A
-python week2_demo.py --persona investor --topic "..." # Week 2: Single-agent opinion
-python week3_demo.py                                  # Week 3: 4-agent x 3-round discussion
-python demo.py                                        # Memory fact-recall demo
-python simple_llm_test.py                             # LLM provider smoke test
-python -m pytest tests/ -v                            # Run full test suite (103 tests)
+python rag_agent.py
 ```
 
----
+### 2. Single-Persona Analysis
+Evaluate a topic from a specific stakeholder's perspective (e.g., an investor, policy expert, CFO, or scientist) with structured reasoning, evidence, and financial calculations:
 
-## Architecture by Week
-
-### Week 1 — RAG Pipeline
-
-Builds a grounded knowledge base from ~122 climate-finance URLs (IPCC, UNFCCC, IRENA, IEA, WRI, ILO) and retrieves evidence using hybrid search.
-
-1. **Scrape (`scraper.py`)**: Uses `crawl4ai` with a 3s delay and skip-if-exists logic to save Markdown files to `data/raw/doc_<md5>.md`.
-2. **Chunk (`chunker.py`)**: Uses `RecursiveCharacterTextSplitter` (1000 chars / 200 overlap) and saves chunks to `data/chunks/master_chunks.json`.
-3. **Embed (`embedder.py`)**: Generates `all-MiniLM-L6-v2` (384-d) embeddings for Postgres `pgvector` and builds `bm25_index.pkl`.
-4. **Retrieve (`retriever.py`)**: `hybrid_search_with_metadata` combines BM25 + vector search via Reciprocal Rank Fusion (RRF), then re-ranks with `ms-marco-MiniLM-L-6-v2`. Uses lazy loading with graceful fallback to BM25 if `torch` or Postgres is unavailable.
-5. **Generate & Evaluate (`rag_agent.py`, `evaluate_rag.py`)**: Synthesizes cited answers with Gemini (temp `0.2`). Evaluated on 5 ground-truth queries (Precision@3 ≈ 1.00, Recall ≈ 0.78; see `docs/evaluation.md`).
-
----
-
-### Week 2 — Core Agent
-
-A reusable, persona-agnostic `Agent` (`src/agent.py`) that orchestrates persona, memory, tools, and LLM generation.
-
-```text
-Persona (JSON) ──► Agent (respond / generate_opinion)
-                     ├── Memory (Conversation / Hybrid)
-                     ├── Tools  (climate_knowledge_search, financial_calculator, web_search)
-                     └── LLM    (auto-discovered provider from src/llm/*.py)
+```bash
+python week2_demo.py --persona investor --topic "Should fossil fuel subsidies be eliminated?" -v
 ```
 
-- **Tool Routing**: Keyword-based routing selects `financial_calculator` (ROI/NPV), `web_search` (recent/latest queries), or `climate_knowledge_search` (default).
-- **Personas (`personas/*.json`)**: 12 configurable personas (`investor`, `policy_expert`, `scientist`, `cfo_agent`, `env_specialist`, `industry_representative`, `labour_representative`, `Government Agent`, `Fossil Fuel Industry Agent`, `sustainable_supply_chain`, `policy_compliance_officer`, plus `industry__represenatative.json`).
+### 3. Multi-Agent Stakeholder Debate
+Simulate a structured, multi-round debate across multiple personas (e.g., investor, regulator, ESG analyst, CFO) to see how positions evolve and where consensus or disagreement emerges:
 
-#### Example Usage
+```bash
+python week3_demo.py
+```
+
+### 4. Python API
+
+Use the `Agent` class directly in your own scripts or applications:
 
 ```python
 from src.agent import Agent
@@ -105,65 +120,38 @@ agent = Agent(
     tools=[RetrievalTool()],
 )
 
-agent.respond("What is climate adaptation finance?")
-agent.generate_opinion("Should developed countries increase climate finance?")
+# Conversational response
+reply = agent.respond("What is climate adaptation finance?")
+
+# Structured opinion with evidence and citations
+opinion = agent.generate_opinion("Should developed countries increase climate finance?")
 ```
 
-For full details, see `docs/architecture.md`.
+---
+
+## Available Personas
+
+Personas are defined as JSON files in `personas/` and loaded via `load_persona(name)`:
+
+- `investor` — Climate investor focused on ROI, risk, and green bonds
+- `policy_expert` — Policy expert focused on equity/CBDR, IPCC/UNFCCC, and loss & damage
+- `scientist` — Environmental scientist focused on carbon budgets, MRV, and IPCC evidence
+- `cfo_agent` — CFO focused on NPV/IRR, payback, and stranded assets
+- `env_specialist` — ESG analyst focused on anti-greenwashing, LCA, and net-zero
+- `industry_representative` — Renewables manager focused on LCOE and blended finance
+- `labour_representative` — Labour representative focused on ILO and just transition
+- `Government Agent` / `Fossil Fuel Industry Agent` — Diplomatic and transition perspectives
+- `sustainable_supply_chain` / `policy_compliance_officer` — Operational and compliance perspectives
 
 ---
 
-### Week 3 — Multi-Agent Discussion
+## Testing
 
-A deterministic discussion engine where agents interact over ≥3 rounds in a directed graph with persistent state.
+The test suite includes 103 unit, integration, metric, and smoke tests and runs without requiring a live LLM or database:
 
-- **Graph (`src/graph/`)**: Supports `ring`, `fully_connected`, and `persona_based_topology` with strong-connectivity validation.
-- **Router (`src/routing/graph_router.py`)**: Routes messages strictly to graph neighbors.
-- **Orchestrator (`src/orchestration/`)**: Manages rounds, sequential scheduling, bounded context (last 20 messages + prior opinion + retrieval), and termination (`MaxRoundsTermination`).
-- **Persistence (`src/persistence/file_persistence.py`)**: Saves full discussion states to `data/discussions/{discussion_id}.json`.
-
-For full details, see `docs/week3_guide.md`.
-
----
-
-### Week 4 — Analytics & Hardening
-
-#### Discussion Metrics (`src/metrics/`)
-
-- **Opinion Trajectory (`opinion.py`)**: Derives deterministic stance scores in `[-1, +1]` from free-text opinions using support/oppose cue counts, negation flipping, and conditional dampening. Tracks per-round stance, change, and overall direction (`up`, `down`, `flat`, `mixed`).
-- **Agreement (`agreement.py`)**: Computes per-round agreement in `[0, 1]` as `1 - mean(pairwise |Δstance|) / 2`. Returns `insufficient_data` when fewer than 2 valid stances exist.
-- **Agent Influence**: Quantifies directional influence across consecutive rounds ($r \to r+1$) by measuring how much peers' stances converge toward a speaker's stance, normalized so scores sum to `1.0`.
-
-For full details, see `docs/opinion_agreement_metrics.md`.
-
-#### Retrieval Hardening & Benchmarking
-
-- Refactored `retriever.py` to lazy-load models and fall back cleanly to BM25 when `torch` or Postgres is unavailable.
-- Added multi-LLM benchmark scripts (`test_glm53flash.py`, `test_personas_llms.py`, `run_evaluation.py`) with reports in `docs/`.
-
----
-
-## LLM Providers
-
-Providers are auto-discovered from `src/llm/*.py` and selected via `LLM_PROVIDER`:
-
-| Provider | `LLM_PROVIDER` | Default Model |
-|----------|----------------|---------------|
-| OpenRouter | `openrouter` | `anthropic/claude-3.5-sonnet` |
-| OpenAI | `openai` | `gpt-4o-mini` |
-| Gemini | `gemini` | `gemini-3.5-flash` |
-| Ollama | `ollama` | `llama3.1` (local) |
-| Anthropic | `anthropic` | `claude-3-5-sonnet-20241022` |
-| OpenAI-Compatible | `openai_compat` | Custom (`+ LLM_BASE_URL`) |
-
----
-
-## Data
-
-- `data/raw/` — 100 scraped Markdown documents (~5.36 MB)
-- `data/chunks/master_chunks.json` — Chunked knowledge base (~7.47 MB)
-- `data/discussions/` — 39 persisted discussion JSON files (~0.67 MB)
-- `bm25_index.pkl` — Generated by `embedder.py` (gitignored, optional at runtime)
+```bash
+python -m pytest tests/ -v
+```
 
 ---
 
@@ -173,30 +161,40 @@ Providers are auto-discovered from `src/llm/*.py` and selected via `LLM_PROVIDER
 ├── scraper.py / chunker.py / embedder.py / setup_postgres.py / retriever.py
 ├── rag_agent.py / evaluate_rag.py
 ├── week2_demo.py / week3_demo.py / demo.py
-├── test_glm53flash.py / test_personas_llms.py / simple_llm_test.py
 ├── src/
-│   ├── agent.py                 # Core Agent (Week 2)
+│   ├── agent.py                 # Core Agent
 │   ├── llm/                     # LLM provider registry
 │   ├── tools/                   # Retrieval, financial calculator, web search
 │   ├── memory/                  # Conversation & hybrid memory
 │   ├── personas/                # Persona dataclass & loader
 │   ├── prompts/builder.py       # Prompt & opinion builders
-│   ├── graph/                   # Agent graph & topologies (Week 3)
-│   ├── routing/                 # Graph router (Week 3)
-│   ├── orchestration/           # Discussion orchestrator (Week 3)
-│   ├── persistence/             # File & in-memory persistence (Week 3)
-│   └── metrics/                 # Opinion, agreement & influence analytics (Week 4)
-├── personas/                    # 12 persona JSON configs
-├── tests/                       # Unit, integration, metric, and smoke tests
-├── docs/                        # Architecture, guides, and benchmark reports
-└── data/                        # Raw docs, chunks, and saved discussions
+│   ├── graph/                   # Agent graph & topologies
+│   ├── routing/                 # Graph router
+│   ├── orchestration/           # Discussion orchestrator
+│   ├── persistence/             # File & in-memory persistence
+│   └── metrics/                 # Opinion, agreement & influence analytics
+├── personas/                    # Persona JSON configs
+├── tests/                       # Test suite (103 tests)
+├── docs/                        # Architecture, guides & benchmark reports
+└── data/                        # Raw docs (122), chunks (9,135), discussions (39)
 ```
 
 ---
 
-## Limitations & Next Steps
+## Documentation
 
-- **Tool Routing**: Currently keyword-based; future work can migrate to native LLM function calling.
-- **Persistence**: `FilePersistence` and hybrid memory are single-process without file locking.
-- **Stance Proxy**: Lexicon-based stance scoring compresses hedging/sarcasm toward `0.0`; a native numeric stance field in Week 3 would improve accuracy.
-- **Cleanup**: Consolidate duplicate evaluation scripts (`run__evaluation.py`, `runevaluation.py`) and remove the duplicate `industry__represenatative.json` persona file.
+- [Architecture Overview](docs/architecture.md)
+- [Multi-Agent Discussion Guide](docs/week3_guide.md)
+- [RAG Evaluation](docs/evaluation.md)
+- [Opinion & Agreement Metrics](docs/opinion_agreement_metrics.md)
+
+---
+
+## Contributing
+
+Contributions are welcome! To add a new tool, subclass `src.tools.base.Tool` (`name`, `description`, `run() -> ToolResult`). To add a new persona, place a JSON config in `personas/`.
+
+1. Fork the repository
+2. Create a feature branch (`git checkout -b feat/your-feature`)
+3. Commit your changes and run `python -m pytest tests/ -v`
+4. Open a Pull Request
